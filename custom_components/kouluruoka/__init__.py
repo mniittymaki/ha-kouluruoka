@@ -1,13 +1,16 @@
 """Kouluruoka integration."""
 from __future__ import annotations
 
+import logging
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
-from homeassistant.exceptions import ConfigEntryNotReady
 
 from .const import DOMAIN
 from .coordinator import KouluruokaCoordinator
+
+_LOGGER = logging.getLogger(__name__)
 
 PLATFORMS = [Platform.SENSOR, Platform.CALENDAR]
 
@@ -18,8 +21,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         await coordinator.async_config_entry_first_refresh()
     except Exception as err:
-        await coordinator.async_shutdown()
-        raise ConfigEntryNotReady(str(err)) from err
+        # Do not fail the whole entry. Platforms still get set up so entities
+        # exist and the coordinator can recover on the next successful update.
+        _LOGGER.warning("Kouluruoka first refresh failed, will retry: %s", err)
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
